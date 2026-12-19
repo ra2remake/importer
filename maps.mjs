@@ -1,0 +1,124 @@
+import { join, basename, extname } from 'node:path'
+import { readFileSync, statSync, existsSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { assets, content, sha, json, write } from './io.mjs'
+import { importMap, mapLimit } from '@ra2remake/view/apps/import/maps.js'
+import { buildWorld } from '@ra2remake/mechanics/apps/rules/world.js'
+import { compose } from '@ra2remake/engine/packages/content/index.js'
+import { scenario } from '@ra2remake/engine/apps/play.js'
+import { mapLayer, modRoot } from '@ra2remake/game/node.js'
+export const userRoot = join(content, 'library')
+export const community = 'community-maps'
+export const logicRoot = join(modRoot, community)
+export const stockFiles = ['ra2', 'yr', 'official-maps']
+export const stockIndex = () => stockFiles.flatMap((k) => json(join(modRoot, k, 'maps/index.json')))
+export function context() {
+  const atlas = json(join(assets, 'ra2/metadata/atlas.json'))
+  const overlays = Object.values(
+    new Map(json(join(assets, 'yr/metadata/rulesmd.ini.json'))).get('overlaytypes'),
+  )
+  const rules = ['mechanics', 'ra2', 'yr-mechanics', 'yr'].map((n) =>
+    json(join(modRoot, n, 'simulation.json')),
+  )
+  return { atlas, overlays, rules, prepared: compose(rules, true) }
+}
+function validate(ctx, logic, entry, full) {
+  const players = Array.from({ length: entry.players }, (_, i) => (i % 2 ? 'russians' : 'americans'))
+  const w = buildWorld(
+    { field: logic, layers: [...ctx.rules, mapLayer(entry)], warnings: [] },
+    entry,
+    { countries: players },
+    undefined,
+    ctx.prepared,
+  )
+  if (full) {
+    const match = scenario(w.packs, w.id, true).start(42)
+    try {
+      match.advanceBlock(1)
+    } finally {
+      match.close()
+    }
+  }
+  return w.warnings
+}
+export function locations(isMod) {
+  return isMod
+    ? { logic: logicRoot, scenes: join(logicRoot, 'scenes'), sourcePack: 'ww:' + community }
+    : { logic: userRoot, scenes: join(userRoot, 'display', 'maps'), sourcePack: 'user' }
+}
+export function publish(index, items) {
+  const byId = new Map((existsSync(index) ? json(index) : []).map((e) => [e.hash, e]))
+  for (const entry of items) byId.set(entry.hash, entry)
+  write(index, JSON.stringify([...byId.values()]), true)
+}
+export function convert(
+  ctx,
+  bytes,
+  options,
+  { isMod = false, full = true, replace = false, stock } = {},
+) {
+  const hash = sha(bytes)
+  const dest = locations(isMod)
+  const { entry, logic, scene } = importMap(bytes, hash, ctx, options)
+  const { status, players } = entry
+  const result = { hash, name: entry.name, status, players, warnings: entry.warnings, playable: false }
+  if (status === 'campaign' || status === 'coop' || status === 'unsupported') {
+    result.reason = status === 'unsupported' ? 'MISSING_STARTS' : status.toUpperCase()
+  } else {
+    try {
+      const diagnostics = validate(ctx, logic, entry, full)
+      result.diagnostics = diagnostics
+      result.playable = true
+    } catch (err) {
+      result.reason = err.message
+    }
+  }
+  const file = hash + '.json.gz'
+  if (stock) {
+    // Rebuild the paired scene under the content pack even on a clean install.
+    write(join(assets, stock.sourcePack.slice(3), 'maps', file), gzipSync(JSON.stringify(scene)))
+  }
+  if (result.playable) {
+    const packed = gzipSync(JSON.stringify(logic), { level: 2 })
+    const target = join(dest.logic, 'maps', file)
+    const fresh = write(target, packed, replace)
+    write(join(dest.scenes, file), gzipSync(JSON.stringify(scene), { level: 2 }), replace)
+    result.entry = {
+      ...entry,
+      sourcePack: dest.sourcePack,
+      checksum: sha(fresh ? packed : readFileSync(target)),
+    }
+  }
+  // Retain the source so newer versions can recover ignored map rules.
+  const raw = join(dest.logic, 'archive', hash + '.map.gz')
+  if (!existsSync(raw)) write(raw, gzipSync(bytes, { level: 1 }))
+  return result
+}
+export function fileMap(ctx, item, opts) {
+  if (statSync(item.file).size > mapLimit) throw Error('MAP_FILE_TOO_LARGE')
+  const bytes = readFileSync(item.file)
+  if (sha(bytes) !== item.hash) throw Error('SOURCE_CHANGED')
+  try {
+    return convert(ctx, bytes, item.options, { ...opts, stock: item.stock })
+  } catch (error) {
+    if (typeof error.code === 'string' && /^E[A-Z]+$/.test(error.code)) throw error
+    write(
+      join(locations(opts.isMod).logic, 'archive', item.hash + '.map.gz'),
+      gzipSync(bytes, { level: 1 }),
+    )
+    return {
+      hash: item.hash,
+      name: item.options.name,
+      playable: false,
+      status: 'invalid',
+      reason: error.message,
+    }
+  }
+}
+export function userImport(ctx, bytes, filename) {
+  const name = basename(filename, extname(filename)).slice(0, 160)
+  const item = convert(ctx, bytes, { name, edition: 'user' })
+  if (item.entry) publish(join(userRoot, 'maps/index.json'), [item.entry])
+  else publish(join(userRoot, 'archive/index.json'), [item])
+  return item
+}

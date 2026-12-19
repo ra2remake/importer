@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "rootDir": "third_party/ts-redalert2",
+    "outDir": "dist",
+    "noCheck": true,
+    "lib": [
+      "ES2023"
+    ],
+    "incremental": true,
+    "tsBuildInfoFile": "dist/reader.tsbuildinfo"
+  },
+  "include": [
+    "third_party/ts-redalert2/**/*.ts"
+  ]
+}

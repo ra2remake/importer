@@ -1,0 +1,38 @@
+{
+  "ra2": {
+    "mode:standard": {
+      "label": "作战",
+      "hint": "摧毁敌方基地"
+    },
+    "mode:duel": {
+      "label": "抢地盘",
+      "hint": "开局部队以侦察兵种为主"
+    },
+    "mode:navalwar": {
+      "label": "海战",
+      "hint": "限制重型陆军、部分空军及超武"
+    },
+    "mode:megawealth": {
+      "label": "巨富",
+      "hint": "占领油井获取资金，无法生产矿车或矿场"
+    },
+    "mode:meatgrind": {
+      "label": "生死斗",
+      "hint": "科技上限 6，禁造海空军和基地车"
+    },
+    "mode:crates": {
+      "label": "抢箱子",
+      "hint": "补给箱自动开启，刷新频率提升至 20 倍"
+    },
+    "mode:unholy": {
+      "label": "邪恶联盟",
+      "hint": "每人同时拥有盟军和苏军基地"
+    }
+  },
+  "yr": {
+    "mode:unholy": {
+      "label": "邪恶联盟",
+      "hint": "每人同时拥有三个阵营的基地"
+    }
+  }
+}

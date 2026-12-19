@@ -141,8 +141,8 @@ export async function installResources(dir) {
       official: true,
       limit: entry.players,
     })
-    // A source-only checkout contains the signed-off indexes, but no map payloads.
-    const target = join(modRoot, entry.sourcePack.slice(3), 'maps', entry.hash + '.json.gz')
+    // Keep both halves of each stock map in the private media tree.
+    const target = join(assets, entry.sourcePack.slice(3), 'logic', entry.hash + '.json.gz')
     if (!existsSync(target)) {
       const packed = gzipSync(JSON.stringify(logic))
       if (sha(packed) !== entry.checksum) {

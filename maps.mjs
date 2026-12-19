@@ -6,19 +6,19 @@ import { importMap, mapLimit } from '@ra2remake/view/apps/import/maps.js'
 import { buildWorld } from '@ra2remake/mechanics/apps/rules/world.js'
 import { compose } from '@ra2remake/engine/packages/content/index.js'
 import { scenario } from '@ra2remake/engine/apps/play.js'
-import { mapLayer, modRoot } from '@ra2remake/game/node.js'
+import { mapLayer, modRoot, packageDir } from '@ra2remake/game/node.js'
 export const userRoot = join(content, 'library')
 export const community = 'community-maps'
 export const logicRoot = join(modRoot, community)
 export const stockFiles = ['ra2', 'yr', 'official-maps']
 export const stockIndex = () => stockFiles.flatMap((k) => json(join(modRoot, k, 'maps/index.json')))
-export function context() {
-  const atlas = json(join(assets, 'ra2/metadata/atlas.json'))
+export function context(media = assets) {
+  const atlas = json(join(media, 'ra2/metadata/atlas.json'))
   const overlays = Object.values(
-    new Map(json(join(assets, 'yr/metadata/rulesmd.ini.json'))).get('overlaytypes'),
+    new Map(json(join(media, 'yr/metadata/rulesmd.ini.json'))).get('overlaytypes'),
   )
   const rules = ['mechanics', 'ra2', 'yr-mechanics', 'yr'].map((n) =>
-    json(join(modRoot, n, 'simulation.json')),
+    json(join(packageDir(modRoot, n), 'simulation.json')),
   )
   return { atlas, overlays, rules, prepared: compose(rules, true) }
 }
@@ -55,10 +55,9 @@ export function convert(
   ctx,
   bytes,
   options,
-  { isMod = false, full = true, replace = false, stock } = {},
+  { isMod = false, full = true, replace = false, stock, dest = locations(isMod), archive = true } = {},
 ) {
   const hash = sha(bytes)
-  const dest = locations(isMod)
   const { entry, logic, scene } = importMap(bytes, hash, ctx, options)
   const { status, players } = entry
   const result = { hash, name: entry.name, status, players, warnings: entry.warnings, playable: false }
@@ -91,7 +90,7 @@ export function convert(
   }
   // Retain the source so newer versions can recover ignored map rules.
   const raw = join(dest.logic, 'archive', hash + '.map.gz')
-  if (!existsSync(raw)) write(raw, gzipSync(bytes, { level: 1 }))
+  if (archive && !existsSync(raw)) write(raw, gzipSync(bytes, { level: 1 }))
   return result
 }
 export function fileMap(ctx, item, opts) {

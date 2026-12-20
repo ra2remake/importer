@@ -60,7 +60,12 @@ export function loadModMaps(providers, media, warnings) {
         },
       )
       if (JSON.stringify(active) !== JSON.stringify(previous)) write(index, JSON.stringify(active), true)
-      for (const entry of active) entries.push({ ...entry, imported: true })
+      // A developer may move a raw entry into the editable index or remove it
+      // there. Keep the original file so an updated version can be re-imported.
+      const file = join(dir, 'package.json')
+      const archived = existsSync(file) ? json(file)?.ra2remake?.indexedSources : undefined
+      const handled = new Set(Array.isArray(archived) ? archived : [])
+      for (const entry of active) if (!handled.has(entry.hash)) entries.push({ ...entry, imported: true })
     } catch (error) {
       console.warn(owner, error.message)
       warnings.push(owner + ' · MAP_IMPORT_FAILED')

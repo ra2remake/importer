@@ -28,7 +28,7 @@ function descriptions(game) {
   }
   return index
 }
-function files(game, stage) {
+export function files(game, stage) {
   if (!existsSync(join(game, 'Maps')) && stage === 'community') throw Error('MISSING_MAP_DIRECTORY')
   const index = descriptions(game)
   const stock = join(content, 'stock'),

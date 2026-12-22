@@ -143,13 +143,13 @@ export async function installResources(dir) {
     })
     // Keep both halves of each stock map in the private media tree.
     const target = join(assets, entry.sourcePack.slice(3), 'logic', entry.hash + '.json.gz')
-    if (!existsSync(target)) {
+    if (!existsSync(target) || sha(readFileSync(target)) !== entry.checksum) {
       const packed = gzipSync(JSON.stringify(logic))
       if (sha(packed) !== entry.checksum) {
         mismatched++
         continue
       }
-      if (write(target, packed)) restored++
+      if (write(target, packed, true)) restored++
     }
     if (
       write(

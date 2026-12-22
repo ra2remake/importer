@@ -14,16 +14,19 @@ export const stockFiles = ['ra2', 'yr', 'official-maps']
 export const stockIndex = () => stockFiles.flatMap((k) => json(join(modRoot, k, 'maps/index.json')))
 export function context(media = assets) {
   const atlas = json(join(media, 'ra2/metadata/atlas.json'))
-  const overlays = Object.values(
-    new Map(json(join(media, 'yr/metadata/rulesmd.ini.json'))).get('overlaytypes'),
-  )
-  const rules = ['mechanics', 'ra2', 'yr-mechanics', 'yr'].map((n) =>
-    json(join(packageDir(modRoot, n), 'simulation.json')),
-  )
+  const yr = join(media, 'yr/metadata/rulesmd.ini.json')
+  const rules = ['mechanics', 'ra2', 'yr-mechanics', 'yr'].flatMap((n, i) => {
+    const file = join(packageDir(modRoot, n), 'simulation.json')
+    return i >= 2 && !existsSync(file) ? [] : [json(file)]
+  })
+  const metadata = existsSync(yr) && rules.length === 4 ? yr : join(media, 'ra2/metadata/rules.ini.json')
+  const overlays = Object.values(new Map(json(metadata)).get('overlaytypes'))
   return { atlas, overlays, rules, prepared: compose(rules, true) }
 }
-function validate(ctx, logic, entry, full) {
-  const players = Array.from({ length: entry.players }, (_, i) => (i % 2 ? 'russians' : 'americans'))
+export function validate(ctx, logic, entry, full) {
+  const players = Array.from({ length: entry.lobby?.maxPlayers ?? entry.players }, (_, i) =>
+    i % 2 ? 'russians' : 'americans',
+  )
   const w = buildWorld(
     { field: logic, layers: [...ctx.rules, mapLayer(entry)], warnings: [] },
     entry,
